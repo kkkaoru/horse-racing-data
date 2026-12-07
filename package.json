@@ -17,7 +17,7 @@
       "@vitest/coverage-v8": "4.1.9",
       "esbuild": "0.28.1",
       "miniflare": "4.20260611.0",
-      "oxfmt": "0.55.0",
+      "oxfmt": "0.82.0",
       "oxlint": "1.70.0",
       "pg": "8.21.0",
       "pg-cloudflare": "1.4.0",
