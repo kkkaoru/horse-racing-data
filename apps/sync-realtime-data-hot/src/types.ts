@@ -106,6 +106,7 @@ export interface Env {
   ODDS_CACHE: DurableObjectNamespace;
   JRA_BROWSER?: BrowserWorker;
   PC_KEIBA_VIEWER?: { fetch: typeof fetch };
+  R2_CATALOG?: { fetch: typeof fetch };
   ODDS_DO_TTL_SECONDS?: string;
   ODDS_LATEST_KV_TTL_SECONDS?: string;
   ODDS_RACE_LIST_KV_TTL_SECONDS?: string;

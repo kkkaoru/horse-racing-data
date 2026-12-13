@@ -13,6 +13,8 @@ const row = {
   kaisai_tsukihi: "0229",
   keibajo_code: "05",
   race_bango: "01",
+  kaisai_kai: "1",
+  kaisai_nichime: "2",
   kyosomei_hondai: "競走",
   kyosomei_fukudai: null,
   grade_code: "",
@@ -36,7 +38,7 @@ it("shares input validation with the jockey reader without changing the day-list
 
 it("builds both validated partitions without a truncating SQL limit", () => {
   expect(buildRaceDayListReadSql(input)).toBe(
-    "SELECT 'jra' AS source, kaisai_nen, kaisai_tsukihi, keibajo_code, race_bango, kyosomei_hondai, kyosomei_fukudai, grade_code, kyoso_shubetsu_code, kyoso_kigo_code, juryo_shubetsu_code, kyoso_joken_code, kyoso_joken_meisho, kyori, track_code, hasso_jikoku, shusso_tosu\nFROM keiba.jvd_ra WHERE kaisai_nen = '2024' AND kaisai_tsukihi = '0229'\nUNION\nSELECT 'nar' AS source, kaisai_nen, kaisai_tsukihi, keibajo_code, race_bango, kyosomei_hondai, kyosomei_fukudai, grade_code, kyoso_shubetsu_code, kyoso_kigo_code, juryo_shubetsu_code, kyoso_joken_code, kyoso_joken_meisho, kyori, track_code, hasso_jikoku, shusso_tosu\nFROM keiba.nvd_ra WHERE kaisai_nen = '2024' AND kaisai_tsukihi = '0229'\nORDER BY hasso_jikoku ASC NULLS LAST, keibajo_code ASC, race_bango ASC, source ASC",
+    "SELECT 'jra' AS source, kaisai_nen, kaisai_tsukihi, keibajo_code, race_bango, kaisai_kai, kaisai_nichime, kyosomei_hondai, kyosomei_fukudai, grade_code, kyoso_shubetsu_code, kyoso_kigo_code, juryo_shubetsu_code, kyoso_joken_code, kyoso_joken_meisho, kyori, track_code, hasso_jikoku, shusso_tosu\nFROM keiba.jvd_ra WHERE kaisai_nen = '2024' AND kaisai_tsukihi = '0229'\nUNION\nSELECT 'nar' AS source, kaisai_nen, kaisai_tsukihi, keibajo_code, race_bango, kaisai_kai, kaisai_nichime, kyosomei_hondai, kyosomei_fukudai, grade_code, kyoso_shubetsu_code, kyoso_kigo_code, juryo_shubetsu_code, kyoso_joken_code, kyoso_joken_meisho, kyori, track_code, hasso_jikoku, shusso_tosu\nFROM keiba.nvd_ra WHERE kaisai_nen = '2024' AND kaisai_tsukihi = '0229'\nORDER BY hasso_jikoku ASC NULLS LAST, keibajo_code ASC, race_bango ASC, source ASC",
   );
 });
 
@@ -63,6 +65,8 @@ it("preserves nullable strings and produces explicitly empty jockey names", asyn
       kaisaiTsukihi: "0229",
       keibajoCode: "05",
       raceBango: "01",
+      kaisaiKai: "1",
+      kaisaiNichime: "2",
       kyosomeiHondai: "競走",
       kyosomeiFukudai: null,
       gradeCode: "",

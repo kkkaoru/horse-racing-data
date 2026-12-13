@@ -13,6 +13,8 @@ export interface RaceDayListRow {
   kaisaiTsukihi: string;
   keibajoCode: string;
   raceBango: string;
+  kaisaiKai: string | null;
+  kaisaiNichime: string | null;
   kyosomeiHondai: string | null;
   kyosomeiFukudai: string | null;
   gradeCode: string | null;
@@ -37,6 +39,8 @@ const COLUMNS: readonly string[] = [
   "kaisai_tsukihi",
   "keibajo_code",
   "race_bango",
+  "kaisai_kai",
+  "kaisai_nichime",
   "kyosomei_hondai",
   "kyosomei_fukudai",
   "grade_code",
@@ -106,6 +110,8 @@ const parseRow = (value: unknown, date: string): RaceDayListRow => {
     kaisaiTsukihi: monthDay,
     keibajoCode: venue,
     raceBango: race,
+    kaisaiKai: nullableString(value, "kaisai_kai"),
+    kaisaiNichime: nullableString(value, "kaisai_nichime"),
     kyosomeiHondai: nullableString(value, "kyosomei_hondai"),
     kyosomeiFukudai: nullableString(value, "kyosomei_fukudai"),
     gradeCode: nullableString(value, "grade_code"),

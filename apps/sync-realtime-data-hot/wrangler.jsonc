@@ -60,6 +60,10 @@
       "binding": "PC_KEIBA_VIEWER",
       "service": "pc-keiba-viewer",
     },
+    {
+      "binding": "R2_CATALOG",
+      "service": "pc-keiba-r2-catalog",
+    },
   ],
   "d1_databases": [
     {

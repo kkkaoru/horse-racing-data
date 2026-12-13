@@ -29,7 +29,7 @@ import {
   type JraOverseasRaceResolution,
 } from "./jra-overseas";
 import { fetchRaceLinksFromRaceList, fetchTodayRaceListUrls } from "./keiba-go";
-import { getHotPool } from "./postgres-pool";
+import { readCatalogRaceDayListRows } from "./catalog-race-day-list";
 import { logFetch, upsertOddsFetchState } from "./storage";
 import { formatRaceStartJst, getTodayJst } from "./time";
 import type { Env, OddsSource } from "./types";
@@ -521,18 +521,29 @@ const attachDebaUrl = async (input: AttachDebaUrlInput): Promise<TodayRaceRow | 
   };
 };
 
+const readTodayRaceRows = async (
+  env: Env,
+  yyyymmdd: string,
+  context: ListTodayRacesContext,
+): Promise<Record<string, unknown>[]> => {
+  if (context.pool === undefined) return readCatalogRaceDayListRows(env, yyyymmdd);
+  const { kaisaiNen, kaisaiTsukihi } = splitYyyymmdd(yyyymmdd);
+  const result = await context.pool.query<Record<string, unknown>>(SELECT_TODAY_RACES_SQL, [
+    kaisaiNen,
+    kaisaiTsukihi,
+  ]);
+  return result.rows;
+};
+
 export const listTodayRacesFromHyperdrive = async (
   env: Env,
   yyyymmdd: string,
   context: ListTodayRacesContext = {},
 ): Promise<TodayRaceRow[]> => {
-  const pool = context.pool ?? getHotPool(env);
-  const { kaisaiNen, kaisaiTsukihi } = splitYyyymmdd(yyyymmdd);
-  const result = await pool.query<Record<string, unknown>>(SELECT_TODAY_RACES_SQL, [
-    kaisaiNen,
-    kaisaiTsukihi,
-  ]);
-  const intermediates = result.rows
+  // Production reads the R2 Catalog; the pool is only an injected test seam so
+  // populate never needs Hyperdrive→Neon to learn which races exist.
+  const rows: Record<string, unknown>[] = await readTodayRaceRows(env, yyyymmdd, context);
+  const intermediates = rows
     .filter(isCompleteRow)
     .map(toIntermediateRow)
     .filter((entry): entry is IntermediateRow => entry !== null);

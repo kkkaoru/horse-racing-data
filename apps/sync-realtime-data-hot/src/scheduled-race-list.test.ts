@@ -835,13 +835,17 @@ it("listTodayRacesFromHyperdrive skips overseas JRA rows without a race name", a
   expect(resolveJraOverseasRace).not.toHaveBeenCalled();
 });
 
-it("listTodayRacesFromHyperdrive falls back to getHotPool when context.pool absent", async () => {
+it("listTodayRacesFromHyperdrive reads the R2 Catalog instead of the pool when context.pool absent", async () => {
   const query = vi.fn().mockResolvedValue({ rows: [] });
   vi.mocked(getHotPool).mockReturnValueOnce({ query } as never);
-  const env = buildEnv();
+  const fetch = vi.fn(async () =>
+    Response.json({ races: [] }, { headers: { "cache-control": "no-store" } }),
+  );
+  const env = { ...buildEnv(), R2_CATALOG: { fetch } } as unknown as Env;
   await listTodayRacesFromHyperdrive(env, "20260529");
-  expect(getHotPool).toHaveBeenCalledWith(env);
-  expect(query).toHaveBeenCalledWith(expect.any(String), ["2026", "0529"]);
+  expect(getHotPool).not.toHaveBeenCalled();
+  expect(query).not.toHaveBeenCalled();
+  expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it("listTodayRacesFromHyperdrive resolves correctly when keibajoCode is 47 (NAR Kasamatsu) by mapping to babaCode 23", async () => {

@@ -26,11 +26,13 @@ const EDGE_SPACES: RegExp = /^ +| +$/gu;
 const FAILURE: string = "Catalog race day list unavailable";
 const TIMEOUT_MS: number = 35_000;
 const MAX_RACES: number = 4096;
-const FIELD_COUNT: number = 18;
+const FIELD_COUNT: number = 20;
 const DATE_PATTERN: RegExp = /^[1-9]\d{7}$/u;
 const VENUE_PATTERN: RegExp = /^[0-9A-Z]{2}$/u;
 const RACE_PATTERN: RegExp = /^\d{2}$/u;
 const NULLABLE_FIELDS: readonly string[] = [
+  "kaisaiKai",
+  "kaisaiNichime",
   "kyosomeiHondai",
   "kyosomeiFukudai",
   "gradeCode",
