@@ -1,6 +1,8 @@
 // Run with bun (bunx vitest).
-// Domestic JV/NAR history only. Catalog TABLE_SPECS include oversea_* tables,
-// but joining them here can exceed R2 SQL expression depth (error 40018).
+// Domestic JV/NAR history uses the year-partitioned jvd_*/nvd_* tables. Overseas
+// venues have no JV rows, so they read the oversea_* tables in one dedicated
+// query instead: mixing them into the domestic UNION exceeded R2 SQL expression
+// depth (error 40018).
 
 import type {
   CatalogSource,
@@ -144,7 +146,7 @@ const NUMERIC_PATTERN: RegExp = /^\d+$/u;
 
 const checkedFilters = (filters: HorseRaceResultsFilters): HorseRaceResultsFilters => ({
   date: requireDate(filters.date),
-  keibajoCode: requireCode(filters.keibajoCode, "keibajoCode"),
+  keibajoCode: requireVenueCode(filters.keibajoCode),
   raceBango: requireCode(filters.raceBango, "raceBango"),
   source: filters.source,
   sourceScope: filters.sourceScope,
@@ -188,6 +190,18 @@ export const horseHistoryRanges = (date: string, firstUnsettled: string): HorseH
         { from: null, settled: true, to: firstUnsettled },
         { from: firstUnsettled, settled: false, to: date },
       ];
+
+const OVERSEA_KEIBAJO_PATTERN: RegExp = /^[A-Z][0-9A-Z]$/u;
+
+// Overseas venues (Sha Tin H1, ...) have no JV/NAR partitions of their own.
+export const isOverseasHorseRaceResults = (filters: HorseRaceResultsFilters): boolean =>
+  filters.source === "jra" && OVERSEA_KEIBAJO_PATTERN.test(filters.keibajoCode);
+
+// The results endpoint is the one place a venue code may be a letter venue.
+const requireVenueCode = (value: string): string => {
+  if (CODE_PATTERN.test(value) || OVERSEA_KEIBAJO_PATTERN.test(value)) return value;
+  throw new Error("keibajoCode must contain two digits or be an overseas venue");
+};
 
 const yearBoundsSql = (alias: string, lower: number | null, upper: string): string =>
   [
@@ -234,6 +248,89 @@ SELECT
   ${HISTORY_OUTPUT_LIST}
 FROM history
 WHERE concat(kaisai_nen, kaisai_tsukihi) < '${requireDate(input.range.to)}'${lowerSql}`;
+};
+
+// Overseas venues store the field in oversea_runner_source_id and the past
+// starts in oversea_horse_race_history, keyed by the provider's horse id rather
+// than a JV registration number. Both are read in one query so the rows come
+// back already joined to the current entry, the way mergeHorseRaceResults does.
+const OVERSEA_HISTORY_SELECT_LIST: string = `
+  substr(CAST(h.race_date AS VARCHAR), 1, 4) AS kaisai_nen,
+  concat(substr(CAST(h.race_date AS VARCHAR), 6, 2), substr(CAST(h.race_date AS VARCHAR), 9, 2)) AS kaisai_tsukihi,
+  h.venue AS keibajo_code,
+  lpad(CAST(h.race_day_sequence AS VARCHAR), 2, '0') AS race_bango,
+  h.race_name AS kyosomei_hondai,
+  NULL AS kyosomei_fukudai,
+  concat(h.surface, ' ', h.going) AS kyosomei_kakkonai,
+  NULL AS grade_code,
+  NULL AS kyoso_shubetsu_code,
+  NULL AS kyoso_kigo_code,
+  NULL AS juryo_shubetsu_code,
+  NULL AS kyoso_joken_code,
+  NULL AS kyoso_joken_meisho,
+  CAST(h.distance_metres AS VARCHAR) AS kyori,
+  NULL AS track_code,
+  NULL AS hasso_jikoku,
+  NULL AS shusso_tosu,
+  NULL AS tenko_code,
+  NULL AS babajotai_code_shiba,
+  NULL AS babajotai_code_dirt,
+  NULL AS wakuban,
+  NULL AS umaban,
+  m.source_horse_id AS ketto_toroku_bango,
+  ${trimmedSql("se.bamei")} AS bamei,
+  NULL AS seibetsu_code,
+  NULL AS barei,
+  NULL AS futan_juryo,
+  h.jockey_name AS kishumei_ryakusho,
+  ${trimmedSql("se.chokyoshimei_ryakusho")} AS chokyoshimei_ryakusho,
+  ${trimmedSql("se.banushimei")} AS banushimei,
+  NULL AS bataiju,
+  NULL AS zogen_fugo,
+  NULL AS zogen_sa,
+  coalesce(lpad(CAST(h.finish_position AS VARCHAR), 2, '0'), h.finish_position_text) AS kakutei_chakujun,
+  NULL AS tansho_odds,
+  NULL AS tansho_ninkijun,
+  h.race_time_text AS soha_time,
+  NULL AS time_sa,
+  NULL AS corner_1,
+  NULL AS corner_2,
+  NULL AS corner_3,
+  NULL AS corner_4,
+  CAST(h.last_three_furlongs_seconds AS VARCHAR) AS kohan_3f,
+  NULL AS blinker_shiyo_kubun`;
+
+// The caller validates the complete filter set before this SQL is built.
+export const buildOverseasHorseRaceResultsQuery = (
+  env: R2SqlCatalogConfig,
+  filters: HorseRaceResultsFilters,
+): string => {
+  const checked = checkedFilters(filters);
+  const isoDate = `${checked.date.slice(0, 4)}-${checked.date.slice(4, 6)}-${checked.date.slice(6)}`;
+  return `
+SELECT
+  lpad(btrim(coalesce(m.umaban, '')), 2, '0') AS current_umaban,
+  ${namedOrUnknownSql("se.kishumei_ryakusho")} AS current_jockey,
+  NULL AS current_seibetsu_code,
+  NULL AS current_barei,${OVERSEA_HISTORY_SELECT_LIST}
+FROM ${tableName(env, "oversea_runner_source_id")} m
+INNER JOIN ${tableName(env, "oversea_horse_race_history")} h
+  ON h.source = m.source
+  AND h.source_horse_id = m.source_horse_id
+LEFT JOIN ${tableName(env, "jvd_se")} se
+  ON se.kaisai_nen = m.kaisai_nen
+  AND se.kaisai_tsukihi = m.kaisai_tsukihi
+  AND se.keibajo_code = m.keibajo_code
+  AND se.race_bango = m.race_bango
+  AND se.umaban = m.umaban
+WHERE m.race_source = '${checked.source}'
+  AND m.source = 'netkeiba'
+  AND m.kaisai_nen = '${checked.date.slice(0, 4)}'
+  AND m.kaisai_tsukihi = '${checked.date.slice(4)}'
+  AND m.keibajo_code = '${checked.keibajoCode}'
+  AND m.race_bango = '${checked.raceBango}'
+  AND h.race_date < DATE '${isoDate}'
+LIMIT 2001`;
 };
 
 const umabanOrder = (row: Record<string, unknown>): number => {

@@ -4,8 +4,10 @@ import { expect, it } from "vitest";
 import {
   buildCurrentRunnersQuery,
   buildHorseHistoryQuery,
+  buildOverseasHorseRaceResultsQuery,
   currentHorseIds,
   horseHistoryRanges,
+  isOverseasHorseRaceResults,
   mergeHorseRaceResults,
   normaliseHorseRaceResultRow,
   uniqueHorseRaceResults,
@@ -665,4 +667,51 @@ it("keeps the first row for a duplicated horse-race key", () => {
       zogenSa: "004",
     },
   ]);
+});
+
+it("builds the overseas history query against the oversea tables", () => {
+  const sql = buildOverseasHorseRaceResultsQuery(config, {
+    date: "20261213",
+    keibajoCode: "H1",
+    raceBango: "08",
+    source: "jra",
+    sourceScope: "jra",
+  });
+  expect(sql).toMatch(/oversea_runner_source_id/);
+  expect(sql).toMatch(/oversea_horse_race_history/);
+  // Horse names come from the JRA runner rows: oversea_runner_identity held
+  // no rows for letter venues, so every bamei came back null.
+  expect(sql).toMatch(/LEFT JOIN [^\n]*jvd_se se/);
+  expect(sql).toMatch(/race_date < DATE '2026-12-13'/);
+  expect(sql).toMatch(/LIMIT 2001/);
+});
+
+it("routes only JRA letter venues to the overseas results path", () => {
+  expect(
+    isOverseasHorseRaceResults({
+      date: "20261213",
+      keibajoCode: "H1",
+      raceBango: "08",
+      source: "jra",
+      sourceScope: "jra",
+    }),
+  ).toBe(true);
+  expect(
+    isOverseasHorseRaceResults({
+      date: "20261213",
+      keibajoCode: "05",
+      raceBango: "08",
+      source: "jra",
+      sourceScope: "jra",
+    }),
+  ).toBe(false);
+  expect(
+    isOverseasHorseRaceResults({
+      date: "20261213",
+      keibajoCode: "H1",
+      raceBango: "08",
+      source: "nar",
+      sourceScope: "nar",
+    }),
+  ).toBe(false);
 });
