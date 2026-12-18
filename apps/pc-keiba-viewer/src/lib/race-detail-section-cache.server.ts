@@ -8,6 +8,7 @@ import { resolveRaceCacheKey } from "./race-cache-bust.server";
 import {
   DETAIL_SECTION_CACHE_AFTER_START_SECONDS,
   buildDetailSectionCacheKey,
+  buildDetailSectionCacheRequest,
   getLegacyCacheKey,
   isGenerationalCacheKey,
   type DetailSectionCacheableSection,
@@ -23,10 +24,6 @@ import {
 import type { RaceDetail } from "./race-types";
 
 const CACHE_CONTROL_HEADER = "public, max-age=%d";
-// v2 invalidates Cache API entries created before race cache busts could reliably
-// replace pre-race training data. Keys now end with the race generation, so a
-// bust also rotates this Cache API URL.
-const CACHE_URL_BASE = "https://pc-keiba-viewer.local/detail-section-cache/v2/";
 const DEFAULT_CONTENT_TYPE = "application/json; charset=utf-8";
 
 // Generational keys hold one `{ payload, writtenAt, freshUntil }` envelope that
@@ -55,8 +52,7 @@ const MS_PER_SECOND = 1000;
 
 type CacheSource = "cache-api" | "kv";
 
-const getCacheRequest = (cacheKey: string): Request =>
-  new Request(`${CACHE_URL_BASE}${encodeURIComponent(cacheKey)}`);
+const getCacheRequest = buildDetailSectionCacheRequest;
 
 const getDefaultCache = (): Cache | null =>
   typeof caches === "undefined" || !caches.default ? null : caches.default;

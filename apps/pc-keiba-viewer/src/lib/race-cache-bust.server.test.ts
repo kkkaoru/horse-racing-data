@@ -136,6 +136,53 @@ it("training bust of a never-busted race also deletes the legacy keys", async ()
   ]);
 });
 
+it("training bust also deletes the Cache API entries of the training sections", async () => {
+  const kv = buildKvStub();
+  kv.get.mockResolvedValue("1761270000000");
+  mockEnvWithKv(kv);
+  const cacheDelete = vi.fn<(request: Request) => Promise<boolean>>().mockResolvedValue(true);
+  vi.stubGlobal("caches", { default: { delete: cacheDelete } });
+  expect(
+    await bustRaceCachesForRace({
+      keibajoCode: "06",
+      mmdd: "1024",
+      raceBango: "03",
+      scope: "training",
+      source: "jra",
+      year: "2026",
+    }),
+  ).toStrictEqual({ busted: 2, generation: 1761270000000 });
+  expect(cacheDelete.mock.calls.map(([request]) => request.url)).toStrictEqual([
+    "https://pc-keiba-viewer.local/detail-section-cache/v2/race-detail-section%3Av6%3A2026%3A10%3A24%3A06%3A03%3Atraining%3Adefault%3Ag1761270000000",
+    "https://pc-keiba-viewer.local/detail-section-cache/v2/race-detail-section%3Av2%3A2026%3A10%3A24%3A06%3A03%3Apremium-data-top%3Adefault%3Ag1761270000000",
+  ]);
+  vi.unstubAllGlobals();
+});
+
+it("training bust ignores a Cache API delete failure", async () => {
+  const kv = buildKvStub();
+  kv.get.mockResolvedValue("1761270000000");
+  mockEnvWithKv(kv);
+  vi.stubGlobal("caches", {
+    default: {
+      delete: vi
+        .fn<(request: Request) => Promise<boolean>>()
+        .mockRejectedValue(new Error("no cache")),
+    },
+  });
+  expect(
+    await bustRaceCachesForRace({
+      keibajoCode: "06",
+      mmdd: "1024",
+      raceBango: "03",
+      scope: "training",
+      source: "jra",
+      year: "2026",
+    }),
+  ).toStrictEqual({ busted: 2, generation: 1761270000000 });
+  vi.unstubAllGlobals();
+});
+
 it("training bust rotates the whole race generation when the generation read fails", async () => {
   const kv = buildKvStub();
   kv.get.mockRejectedValue(new Error("kv get failed"));

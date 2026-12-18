@@ -205,6 +205,14 @@ export const getLegacyCacheKey = (cacheKey: string): string | null =>
 export const isGenerationalCacheKey = (cacheKey: string): boolean =>
   GENERATIONAL_KEY_PATTERN.test(cacheKey);
 
+// v2 invalidates Cache API entries created before race cache busts could
+// reliably replace pre-race training data: keys now end with the race
+// generation, so a bust also rotates this Cache API URL.
+const CACHE_API_URL_BASE = "https://pc-keiba-viewer.local/detail-section-cache/v2/";
+
+export const buildDetailSectionCacheRequest = (cacheKey: string): Request =>
+  new Request(`${CACHE_API_URL_BASE}${encodeURIComponent(cacheKey)}`);
+
 export const buildDetailSectionApiPath = ({
   day,
   keibajoCode,

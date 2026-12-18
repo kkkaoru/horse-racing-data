@@ -18,7 +18,11 @@ import {
   type RaceCacheBustRequest,
   type RaceCacheGenerationInput,
 } from "./race-cache-bust";
-import { INITIAL_CACHE_GENERATION, withCacheGeneration } from "./race-detail-section-cache";
+import {
+  buildDetailSectionCacheRequest,
+  INITIAL_CACHE_GENERATION,
+  withCacheGeneration,
+} from "./race-detail-section-cache";
 
 const GENERATION_TTL_SECONDS = 60 * 60 * 24 * 30;
 const LEGACY_STALE_KEY_PREFIX = "stale";
@@ -65,6 +69,17 @@ const collectTrainingDeleteKeys = (baseKey: string, generation: string): string[
     ? [withCacheGeneration(baseKey, generation), baseKey, `${LEGACY_STALE_KEY_PREFIX}:${baseKey}`]
     : [withCacheGeneration(baseKey, generation)];
 
+// Cache API entries are keyed by the generation-qualified cache key and live
+// outside KV, so deleting the KV rows alone leaves the stale training payload
+// served until its long TTL ends.
+const deleteEveryCacheApi = async (keys: string[]): Promise<void> => {
+  const defaultCache = typeof caches === "undefined" ? null : (caches.default ?? null);
+  if (!defaultCache) return;
+  await Promise.all(
+    keys.map((key) => defaultCache.delete(buildDetailSectionCacheRequest(key)).catch(() => false)),
+  );
+};
+
 // Training busts touch only the training sections, so they delete those keys
 // of the current generation instead of rotating every section of the race.
 const bustTrainingSections = async ({
@@ -79,10 +94,11 @@ const bustTrainingSections = async ({
   if (generation === null) {
     return bumpGeneration(kv, keys.generationKey);
   }
-  const busted = await deleteEvery(
-    kv,
-    keys.trainingSectionKeys.flatMap((baseKey) => collectTrainingDeleteKeys(baseKey, generation)),
+  const deleteKeys = keys.trainingSectionKeys.flatMap((baseKey) =>
+    collectTrainingDeleteKeys(baseKey, generation),
   );
+  const busted = await deleteEvery(kv, deleteKeys);
+  await deleteEveryCacheApi(deleteKeys);
   return { busted, generation: Number(generation) };
 };
 
