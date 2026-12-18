@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   bust: vi.fn(),
   fetchPremiumHtml: vi.fn(),
   getPremiumRaceConfig: vi.fn(),
+  isAuthenticatedPremiumHtml: vi.fn(),
   parseWorkouts: vi.fn(),
 }));
 
@@ -16,6 +17,7 @@ vi.mock("./premium-race", () => ({
   buildPremiumUrl: mocks.buildPremiumUrl,
   fetchPremiumHtml: mocks.fetchPremiumHtml,
   getPremiumRaceConfig: mocks.getPremiumRaceConfig,
+  isAuthenticatedPremiumHtml: mocks.isAuthenticatedPremiumHtml,
   mergeNetkeibaTrainingWorkouts: vi.fn((groups: unknown[][]) => groups[0]),
   parseNetkeibaTrainingWorkouts: mocks.parseWorkouts,
 }));
@@ -162,6 +164,7 @@ beforeEach(async () => {
     origin: "https://race.netkeiba.com",
     workPathTemplate: "/race/oikiri.html?race_id={sourceRaceId}",
   });
+  mocks.isAuthenticatedPremiumHtml.mockReset().mockReturnValue(true);
   mocks.parseWorkouts.mockReset().mockReturnValue([workout]);
   env = {
     DAILY_KEIBA_SYNC: {
@@ -331,6 +334,66 @@ it("stages one day through daily-keiba-sync after reading entrants from R2 Catal
     },
   ]);
   expect(await syncNetkeibaTrainingDay(env, "20260905")).toBe(0);
+});
+
+it("keeps premium workouts without a free-page fetch when premium proves authentication", async () => {
+  mocks.isAuthenticatedPremiumHtml.mockReturnValue(true);
+  expect(await syncNetkeibaTrainingDay(env, "20260905")).toBe(1);
+  expect(mocks.fetchPremiumHtml).toHaveBeenCalledTimes(2);
+});
+
+it("fills runners the signed-out premium page omits from the free work page", async () => {
+  mocks.isAuthenticatedPremiumHtml.mockReturnValue(false);
+  env.PC_KEIBA_R2_CATALOG.fetch = vi.fn(async (request: Request) => {
+    const url = new URL(request.url);
+    if (url.pathname === "/admin/purge") return Response.json({ ok: true, purged: 1 });
+    return Response.json({
+      entries: [
+        {
+          keibajoCode: "01",
+          kettoTorokuBango: "2023100001",
+          raceBango: "01",
+          source: "jra",
+          umaban: 1,
+        },
+        {
+          keibajoCode: "01",
+          kettoTorokuBango: "2023100002",
+          raceBango: "01",
+          source: "jra",
+          umaban: 2,
+        },
+      ],
+    });
+  });
+  const requested: string[] = [];
+  mocks.fetchPremiumHtml.mockImplementation(async (_config: unknown, url: string) => {
+    requested.push(url);
+    return "html";
+  });
+  mocks.parseWorkouts
+    .mockReturnValueOnce([workout])
+    .mockReturnValueOnce([])
+    .mockReturnValueOnce([workout, { ...workout, horseNumber: "2" }]);
+  expect(await syncNetkeibaTrainingDay(env, "20260905")).toBe(2);
+  expect(requested[2]).toBe("https://race.netkeiba.com/race/oikiri.html?race_id=202601010101");
+  const records = stagedBody?.records as Array<Record<string, unknown>>;
+  expect(records.length).toBe(2);
+});
+
+it("keeps premium workouts when the free work page cannot be fetched", async () => {
+  mocks.isAuthenticatedPremiumHtml.mockReturnValue(false);
+  mocks.fetchPremiumHtml
+    .mockResolvedValueOnce("html")
+    .mockResolvedValueOnce("html")
+    .mockRejectedValueOnce(new Error("free page failed"));
+  expect(await syncNetkeibaTrainingDay(env, "20260905")).toBe(1);
+});
+
+it("keeps premium workouts when the free page adds no uncovered runner", async () => {
+  mocks.isAuthenticatedPremiumHtml.mockReturnValue(false);
+  expect(await syncNetkeibaTrainingDay(env, "20260905")).toBe(1);
+  expect(mocks.fetchPremiumHtml).toHaveBeenCalledTimes(3);
 });
 
 it("fails closed for missing Catalog inputs and empty or unmatched workouts", async () => {
