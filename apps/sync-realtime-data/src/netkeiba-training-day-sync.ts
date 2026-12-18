@@ -6,6 +6,7 @@ import {
   buildPremiumUrl,
   fetchPremiumHtml,
   getPremiumRaceConfig,
+  isAuthenticatedPremiumHtml,
   mergeNetkeibaTrainingWorkouts,
   parseNetkeibaTrainingWorkouts,
   type PremiumTrainingWorkout,
@@ -140,10 +141,20 @@ const fetchRaceWorkouts = async (
     fetchPremiumHtml(config, workUrl),
     fetchPremiumHtml(config, intermediateUrl(workUrl)),
   ]);
-  return mergeNetkeibaTrainingWorkouts([
+  const workouts = mergeNetkeibaTrainingWorkouts([
     parseNetkeibaTrainingWorkouts(finalHtml, date),
     parseNetkeibaTrainingWorkouts(middleHtml, date),
   ]);
+  // A signed-out netkeiba session still returns HTTP 200, but the workout
+  // pages degrade to a teaser: the final page lists every runner without
+  // times and only the first three carry them. On 2026-12-19 that stored 455
+  // workouts for 36 races (3 horses x 4 workouts) while 2026-12-13 stored
+  // 1822 with every runner covered, so the day must fail closed instead of
+  // publishing a teaser as if it were the whole field.
+  if (!isAuthenticatedPremiumHtml(finalHtml)) {
+    throw new Error(`netkeiba premium session is signed out for ${sourceRaceId}`);
+  }
+  return workouts;
 };
 
 const mapWithConcurrency = async <T, U>(

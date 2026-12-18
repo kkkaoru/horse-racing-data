@@ -209,6 +209,11 @@ export const buildPremiumUrl = (
 // the first non-error attempt.
 const PREMIUM_HTML_AUTHENTICATED_MARKER = "Icon_Account";
 
+// A rejected session still answers "200 OK + valid HTML", so callers that must
+// cover every runner have to prove authentication before trusting a page.
+export const isAuthenticatedPremiumHtml = (html: string): boolean =>
+  html.includes(PREMIUM_HTML_AUTHENTICATED_MARKER);
+
 export const fetchPremiumHtml = async (
   config: PremiumRaceConfig,
   targetUrl: string,

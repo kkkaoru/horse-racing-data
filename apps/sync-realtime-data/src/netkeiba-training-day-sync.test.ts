@@ -8,6 +8,7 @@ const mocks = vi.hoisted(() => ({
   bust: vi.fn(),
   fetchPremiumHtml: vi.fn(),
   getPremiumRaceConfig: vi.fn(),
+  isAuthenticatedPremiumHtml: vi.fn(),
   parseWorkouts: vi.fn(),
 }));
 
@@ -16,6 +17,7 @@ vi.mock("./premium-race", () => ({
   buildPremiumUrl: mocks.buildPremiumUrl,
   fetchPremiumHtml: mocks.fetchPremiumHtml,
   getPremiumRaceConfig: mocks.getPremiumRaceConfig,
+  isAuthenticatedPremiumHtml: mocks.isAuthenticatedPremiumHtml,
   mergeNetkeibaTrainingWorkouts: vi.fn((groups: unknown[][]) => groups[0]),
   parseNetkeibaTrainingWorkouts: mocks.parseWorkouts,
 }));
@@ -162,6 +164,7 @@ beforeEach(async () => {
     origin: "https://race.netkeiba.com",
     workPathTemplate: "/race/oikiri.html?race_id={sourceRaceId}",
   });
+  mocks.isAuthenticatedPremiumHtml.mockReset().mockReturnValue(true);
   mocks.parseWorkouts.mockReset().mockReturnValue([workout]);
   env = {
     DAILY_KEIBA_SYNC: {
@@ -398,6 +401,14 @@ it("fails closed when premium workout configuration cannot produce a URL", async
     )
     .run();
   await expect(syncNetkeibaTrainingDay(env, "20260905")).rejects.toThrow("URL is unavailable");
+});
+
+it("fails closed instead of storing the signed-out workout teaser", async () => {
+  // 2026-12-19: the premium session was signed out, so every race stored only
+  // the three horses the teaser carries (455 workouts over 36 races vs 1822 on
+  // 2026-12-13) and the viewer showed an almost empty 調教 section.
+  mocks.isAuthenticatedPremiumHtml.mockReturnValue(false);
+  await expect(syncNetkeibaTrainingDay(env, "20260905")).rejects.toThrow("signed out");
 });
 
 it("records non-Error ingestion failures without losing the original rejection", async () => {

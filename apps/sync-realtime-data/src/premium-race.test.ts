@@ -8,6 +8,7 @@ import {
   fetchPremiumHtmlAttempts,
   getPremiumRaceConfig,
   hasPremiumRaceFetchConfig,
+  isAuthenticatedPremiumHtml,
   isPremiumRaceDataTarget,
   renderPremiumTemplate,
   summarizePremiumStableCommentHtml,
@@ -296,6 +297,11 @@ it("summarizePremiumStableCommentHtml returns empty samples when no rows present
   const summary = summarizePremiumStableCommentHtml("<div>plain text</div>");
   expect(summary.cellRowCount).toBe(0);
   expect(summary.samples).toStrictEqual([]);
+});
+
+it("isAuthenticatedPremiumHtml separates a signed-in body from the teaser", () => {
+  expect(isAuthenticatedPremiumHtml('<div class="Icon_Account">user</div>')).toBe(true);
+  expect(isAuthenticatedPremiumHtml('<a class="Icon_Login">ログイン</a>')).toBe(false);
 });
 
 it("fetchPremiumHtml prefers the authenticated attempt over earlier ones", async () => {
