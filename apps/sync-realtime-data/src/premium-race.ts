@@ -209,12 +209,6 @@ export const buildPremiumUrl = (
 // the first non-error attempt.
 const PREMIUM_HTML_AUTHENTICATED_MARKER = "Icon_Account";
 
-// A rejected cookie still answers 200 with valid HTML, but the body is the
-// signed-out teaser and only the first three horses carry workouts. Callers
-// that must cover every runner check this before trusting the page.
-export const isAuthenticatedPremiumHtml = (html: string): boolean =>
-  html.includes(PREMIUM_HTML_AUTHENTICATED_MARKER);
-
 export const fetchPremiumHtml = async (
   config: PremiumRaceConfig,
   targetUrl: string,

@@ -8,7 +8,6 @@ import {
   fetchPremiumHtmlAttempts,
   getPremiumRaceConfig,
   hasPremiumRaceFetchConfig,
-  isAuthenticatedPremiumHtml,
   isPremiumRaceDataTarget,
   renderPremiumTemplate,
   summarizePremiumStableCommentHtml,
@@ -324,11 +323,6 @@ it("fetchPremiumHtml prefers the authenticated attempt over earlier ones", async
   });
   const html = await fetchPremiumHtml(config, "https://x.test/race");
   expect(html).toContain("Icon_Account");
-});
-
-it("isAuthenticatedPremiumHtml distinguishes a signed-in body from the teaser", () => {
-  expect(isAuthenticatedPremiumHtml('<div class="Icon_Account">user</div>')).toBe(true);
-  expect(isAuthenticatedPremiumHtml("<html><body>ログイン</body></html>")).toBe(false);
 });
 
 it("fetchPremiumHtml returns the first attempt body when no attempt is authenticated", async () => {

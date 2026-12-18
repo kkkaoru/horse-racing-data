@@ -6,10 +6,8 @@ import {
   buildPremiumUrl,
   fetchPremiumHtml,
   getPremiumRaceConfig,
-  isAuthenticatedPremiumHtml,
   mergeNetkeibaTrainingWorkouts,
   parseNetkeibaTrainingWorkouts,
-  type PremiumRaceConfig,
   type PremiumTrainingWorkout,
 } from "./premium-race";
 import { triggerRaceCacheBust } from "./viewer-race-cache-bust";
@@ -19,7 +17,6 @@ const CATALOG_ORIGIN = "https://pc-keiba-r2-catalog.internal";
 const DAILY_SYNC_ORIGIN = "https://daily-keiba-sync.internal";
 const VIEWER_ORIGIN = "https://pc-keiba-viewer.internal";
 const DEFAULT_WORK_PATH = "/race/oikiri.html?race_id={sourceRaceId}";
-const FREE_WORK_ORIGIN = "https://race.netkeiba.com";
 const PROCESSING_STALE_SECONDS = 30 * 60;
 const FINALIZE_DELAY_SECONDS = 60;
 const CONCURRENCY = 6;
@@ -125,30 +122,6 @@ const intermediateUrl = (url: string): string => {
   return parsed.toString();
 };
 
-// An expired PREMIUM_RACE_COOKIE still answers 200, but premium.netkeiba.com
-// serves the signed-out teaser where only the first three horses carry
-// workouts. The free page lists every runner, so fill the horses premium did
-// not cover: on 2026-12-19 the day stored 455 workouts for 36 races while
-// 2026-12-13 stored 1822, leaving 13 of 16 runners without a time per race.
-const fillFromFreeWorkPage = async (
-  config: PremiumRaceConfig,
-  date: string,
-  sourceRaceId: string,
-  covered: ReadonlySet<string>,
-): Promise<PremiumTrainingWorkout[]> => {
-  try {
-    const html = await fetchPremiumHtml(
-      config,
-      `${FREE_WORK_ORIGIN}/race/oikiri.html?race_id=${encodeURIComponent(sourceRaceId)}`,
-    );
-    return parseNetkeibaTrainingWorkouts(html, date).filter(
-      (workout) => !covered.has(workout.horseNumber),
-    );
-  } catch {
-    return [];
-  }
-};
-
 const fetchRaceWorkouts = async (
   env: Env,
   date: string,
@@ -167,14 +140,10 @@ const fetchRaceWorkouts = async (
     fetchPremiumHtml(config, workUrl),
     fetchPremiumHtml(config, intermediateUrl(workUrl)),
   ]);
-  const workouts = mergeNetkeibaTrainingWorkouts([
+  return mergeNetkeibaTrainingWorkouts([
     parseNetkeibaTrainingWorkouts(finalHtml, date),
     parseNetkeibaTrainingWorkouts(middleHtml, date),
   ]);
-  if (isAuthenticatedPremiumHtml(finalHtml)) return workouts;
-  const covered = new Set(workouts.map((workout) => workout.horseNumber));
-  const missing = await fillFromFreeWorkPage(config, date, sourceRaceId, covered);
-  return missing.length === 0 ? workouts : [...workouts, ...missing];
 };
 
 const mapWithConcurrency = async <T, U>(
